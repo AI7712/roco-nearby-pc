@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.python-version
+
+# 本地构建产物
+build/
+dist/
+release/
+*.spec
+*.exe
+*.zip
+
+# 精灵数据表（仓库不分发，请自备）
+data/*.json
+data/*.json.bak
+!data/README.md
+
+# 本地历史和运行状态
+data/*.db
+data/*.db-*
+data/overlay_pos.json
+*.sqlite
+*.sqlite3
+
+# 抓包和日志
+*.pcap
+*.pcapng
+*.pcap00
+*.log
+
+# 环境/密钥
+.env
+.env.*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

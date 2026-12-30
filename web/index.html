@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>洛克王国：世界 · 附近精灵检测</title>
+<style>
+  :root { --bg:#0e1117; --panel:#151b25; --panel2:#1b2330; --line:#273245; --txt:#e6edf7; --dim:#8b98ad; --accent:#5aa9ff; --good:#39d98a; --warn:#ffb84d; --bad:#ff5c7a; --purple:#b48cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:13px/1.55 "Microsoft YaHei", system-ui, sans-serif; }
+  header { padding:14px 20px 6px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  h1 { font-size:17px; margin:0; }
+  .pill { padding:3px 10px; border-radius:999px; font-size:12px; border:1px solid var(--line); color:var(--dim); }
+  .pill.on { color:var(--good); border-color:rgba(57,217,138,.5); background:rgba(57,217,138,.08); }
+  .pill.off { color:var(--dim); }
+  .pill.err { color:var(--bad); border-color:rgba(255,92,122,.5); }
+  .cap { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto; }
+  select, input[type=text], input[type=number] { background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:12px; }
+  select { max-width:280px; }
+  button { background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  button.primary { border-color:rgba(90,169,255,.5); color:var(--accent); }
+  button:disabled { opacity:.45; cursor:default; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; padding:6px 20px 10px; }
+  .chip { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px 10px; font-size:12px; color:var(--dim); }
+  .chip b { color:var(--txt); font-size:14px; margin-left:5px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:6px 20px 12px; border-top:1px solid var(--line); }
+  .controls label { display:inline-flex; gap:5px; align-items:center; color:var(--dim); font-size:12px; cursor:pointer; }
+  .controls .grp { display:inline-flex; gap:4px; align-items:center; color:var(--dim); }
+  .controls input[type=number] { width:64px; }
+  main { padding:0 20px 36px; }
+  .tabs { display:flex; gap:6px; margin-bottom:8px; }
+  .tabs button.active { border-color:var(--accent); color:var(--accent); }
+  .table-wrap { width:100%; max-width:100%; max-height:calc(100vh - 320px); min-height:220px; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--panel); scrollbar-color:#3a4b66 #151b25; }
+  table { width:100%; min-width:1180px; border-collapse:collapse; background:var(--panel); border:none; border-radius:0; }
+  th, td { padding:7px 8px; text-align:left; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; font-size:12px; position:sticky; top:0; background:var(--panel); z-index:2; box-shadow:0 1px 0 var(--line); }
+  tr:last-child td { border-bottom:none; }
+  tbody tr:hover { background:rgba(255,255,255,.03); }
+  tr.extreme { background:rgba(255,184,77,.07); }
+  tr.rare { background:rgba(180,140,255,.12); box-shadow:inset 3px 0 0 var(--purple); }
+  .tag { display:inline-block; padding:1px 7px; border-radius:5px; font-size:11px; margin-right:4px; border:1px solid var(--line); color:var(--dim); }
+  .tag.wild { color:var(--accent); border-color:rgba(90,169,255,.35); }
+  .tag.chess { color:var(--good); border-color:rgba(57,217,138,.35); }
+  .tag.big { color:var(--warn); border-color:rgba(255,184,77,.45); }
+  .tag.shiny { color:var(--warn); border-color:rgba(255,184,77,.45); }
+  .tag.polluted { color:var(--bad); border-color:rgba(255,92,122,.45); }
+  .tag.colorful { color:var(--purple); border-color:rgba(180,140,255,.45); }
+  .tag.medal { color:#ffd166; border-color:rgba(255,209,102,.65); background:rgba(255,209,102,.12); font-weight:600; }
+  tr.medal { background:rgba(255,209,102,.09); }
+  tr.medal:hover { background:rgba(255,209,102,.15); }
+  .voice { display:inline-flex; align-items:center; gap:6px; }
+  .bar { position:relative; width:70px; height:6px; border-radius:3px; background:#233046; overflow:hidden; }
+  .bar i { position:absolute; top:0; bottom:0; left:50%; width:1px; background:#3d4f6d; }
+  .bar u { position:absolute; top:0; bottom:0; background:var(--accent); }
+  .vmax { color:var(--good); font-weight:600; }
+  .vmin { color:var(--bad); font-weight:600; }
+  .num { font-variant-numeric:tabular-nums; }
+  .dim { color:var(--dim); }
+  .empty { padding:28px; text-align:center; color:var(--dim); }
+  .pct { color:var(--dim); font-size:11px; }
+  .pct.good { color:var(--good); }
+  .pct.bad { color:var(--bad); }
+  .note { color:var(--dim); font-size:11px; padding:8px 2px; }
+  a.dl { color:var(--accent); font-size:12px; text-decoration:none; }
+  .hidden { display:none; }
+  .battle { background:linear-gradient(90deg, rgba(255,122,69,.18), rgba(16,20,28,.95)); border:1px solid rgba(255,122,69,.65); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .bt-head { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .bt-title { color:#ffb84d; font-weight:700; font-size:14px; }
+  .bt-cards { display:flex; flex-wrap:wrap; gap:10px; }
+  .bt-card { flex:1 1 280px; background:#1b1410; border:1px solid rgba(255,122,69,.5); border-radius:8px; padding:8px 10px; }
+  .bt-card.recent { border-color:#ffb84d; box-shadow:0 0 0 2px rgba(255,184,77,.75), 0 0 16px rgba(255,184,77,.35); }
+  .bt-card.medal { border-color:#ffd166; box-shadow:0 0 0 1px rgba(255,209,102,.55), 0 0 14px rgba(255,209,102,.25); }
+  .bt-card.sel { border-color:#5aa9ff; box-shadow:0 0 0 2px rgba(90,169,255,.65), 0 0 14px rgba(90,169,255,.25); }
+  .bt-card.polluted { border-color:#b47cff; box-shadow:0 0 0 1px rgba(180,124,255,.6), 0 0 14px rgba(180,124,255,.25); }
+  .bt-ally.polluted { border-color:#b47cff; background:#251a33; }
+  .bt-ally.sel { border-color:#5aa9ff; background:#15324f; }
+  tr.sel { background:rgba(90,169,255,.18) !important; box-shadow:inset 3px 0 0 #5aa9ff; }
+  .bt-name { font-weight:700; font-size:15px; color:#ffe8c7; }
+  .bt-line { color:#c9d2e2; font-size:12px; margin-top:3px; }
+  .bt-hot { color:#ff7a45; font-weight:700; }
+  .bt-subtitle { margin-top:8px; color:var(--dim); font-size:12px; }
+  .bt-allies { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .bt-ally { background:#111a28; border:1px solid #2c3d58; border-radius:7px; padding:5px 8px; font-size:12px; color:#c9d2e2; }
+  .bt-ally b { color:#9fd0ff; }
+  .bt-ally.medal { border-color:#ffd166; box-shadow:0 0 0 1px rgba(255,209,102,.45); }
+</style>
+</head>
+<body>
+<header>
+  <h1>洛克王国：世界 · 附近精灵检测 <span class="dim" style="font-size:11px;font-weight:400">PC / 抓包只读</span></h1>
+  <span class="pill off" id="capPill">未抓包</span>
+  <div class="cap">
+    <select id="iface" title="抓包网卡"></select>
+    <button id="btnStart" class="primary">开始抓包</button>
+    <button id="btnStop">停止</button>
+  </div>
+</header>
+<div class="chips" id="chips"></div>
+<div class="controls">
+  <input type="text" id="q" placeholder="搜索名字 / 配置ID / actorID" style="width:200px">
+  <span class="grp">声音 <input type="number" id="vmin" value="-100" min="-100" max="100"> ~ <input type="number" id="vmax" value="100" min="-100" max="100"></span>
+  <span class="grp">身高% ≥ <input type="number" id="hmin" value="0" min="0" max="100"></span>
+  <span class="grp">体重% ≥ <input type="number" id="wmin" value="0" min="0" max="100"></span>
+  <label><input type="checkbox" id="onlyExtreme"> 仅声音极值</label>
+  <label><input type="checkbox" id="onlyRare"> 仅异色/污染/炫彩</label>
+  <label><input type="checkbox" id="onlyMedal"> 仅牌子精灵</label>
+  <span class="grp">范围 <select id="radius" title="检索范围；网页与悬浮球共享，离开 AOI 的实体仅保留 15 秒历史位置">
+    <option value="100" selected>100m</option><option value="200">200m</option><option value="300">300m</option>
+    <option value="400">400m</option><option value="500">500m</option><option value="600">600m</option>
+    <option value="700">700m</option><option value="800">800m</option><option value="900">900m</option>
+    <option value="1000">1000m</option>
+  </select><span class="dim" id="rangeHint" style="font-size:11px">与悬浮球同步</span></span>
+  <label><input type="checkbox" id="knownOnly"> 仅已识别名字</label>
+  <select id="kind">
+    <option value="creatures" selected>野生精灵 + 龙棋士</option>
+    <option value="wild">只看野生精灵</option>
+    <option value="chess">只看龙棋士</option>
+    <option value="other">只看其他 NPC</option>
+    <option value="all">全部实体</option>
+  </select>
+  <select id="sort">
+    <option value="distance">距离 近→远</option>
+    <option value="voiceDesc">声音 高→低</option>
+    <option value="voiceAsc">声音 低→高</option>
+    <option value="hPctDesc">身高百分位 高→低</option>
+    <option value="wPctDesc">体重百分位 高→低</option>
+    <option value="heightDesc">身高 高→低</option>
+    <option value="lvDesc">等级 高→低</option>
+    <option value="seenAsc">刚出现优先</option>
+  </select>
+</div>
+<main>
+  <div class="tabs">
+    <button id="tabLive" class="active">实时附近</button>
+    <button id="tabHist">历史记录 (SQLite)</button>
+    <a class="dl" style="margin-left:auto;align-self:center" href="/api/history.csv">导出 CSV</a>
+  </div>
+  <div id="liveView">
+    <div id="battleBox" class="battle hidden">
+      <div class="bt-head"><span class="bt-title">⚔ 战斗中 · 敌方精灵</span><span id="btMeta" class="dim"></span></div>
+      <div class="bt-cards" id="btCards"></div>
+      <div id="btAllies"></div>
+    </div>
+    <div id="warn" class="note" style="color:var(--bad);display:none;font-size:12px"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>距离</th><th>类型</th><th>名称</th><th>配置ID</th><th>Lv</th>
+          <th>声音</th><th>身高</th><th>体重</th><th>标记</th><th>场景</th><th>位置 (x,y,z)</th><th>刚出现</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="note" id="liveNote"></div>
+  </div>
+  <div id="histView" class="hidden">
+    <div id="histWarn" class="note" style="color:var(--bad);display:none;font-size:12px"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>名称</th><th>配置ID</th><th>ActorID</th><th>类型</th><th>声音</th><th>身高</th><th>体重</th>
+          <th>标记</th><th>场景</th><th>最近时间</th>
+        </tr></thead>
+        <tbody id="histRows"></tbody>
+      </table>
+    </div>
+    <div class="note">历史记录保存在本地 SQLite（data/observations.db），每次看到实体都会更新。</div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let STATE = null, HIST = null, IFACES = [], SEL = null, RANGE_PENDING = false;
+const STALE_VISIBLE_SECONDS = 15;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+async function api(path, method, body) {
+  const opt = {method: method || "GET", headers: {"Content-Type": "application/json"}};
+  if (body) opt.body = JSON.stringify(body);
+  const r = await fetch(path, opt);
+  return await r.json();
+}
+async function loadIfaces() {
+  try {
+    const d = await api("/api/interfaces");
+    IFACES = d.interfaces || [];
+    const sel = $("iface");
+    sel.innerHTML = "";
+    if (!IFACES.length) { const o = document.createElement("option"); o.textContent = "（未检测到 Npcap 网卡）"; sel.appendChild(o); return; }
+    IFACES.forEach(x => {
+      const o = document.createElement("option");
+      o.value = x.id;
+      o.textContent = (x.recommended ? "★ " : "") + x.name + " — " + x.description + (x.ips && x.ips.length ? " [" + x.ips.join(", ") + "]" : "");
+      if (x.recommended) o.selected = true;
+      sel.appendChild(o);
+    });
+  } catch (e) {}
+}
+$("btnStart").onclick = async () => {
+  const iface = $("iface").value || undefined;
+  const r = await api("/api/capture/start", "POST", {iface});
+  if (!r.ok) alert("开始抓包失败: " + r.message);
+  poll();
+};
+$("btnStop").onclick = async () => { const r = await api("/api/capture/stop", "POST", {}); if (!r.ok) alert(r.message); poll(); };
+
+function voiceCell(a) {
+  const v = Math.max(-100, Math.min(100, a.voice || 0));
+  const width = Math.abs(v) / 2;
+  const left = v >= 0 ? 50 : 50 - width;
+  const cls = v >= 96 ? "vmax" : (v <= -96 ? "vmin" : "");
+  const label = a.voice_label ? ` <span class="${v>=96?'vmax':'vmin'}">${esc(a.voice_label)}</span>` : "";
+  return `<span class="voice"><span class="num ${cls}">${a.voice ?? 0}</span><span class="bar"><i></i><u style="left:${left}%;width:${width}%"></u></span>${label}</span>`;
+}
+function pctText(pct, status, prefix) {
+  if (pct === null || pct === undefined) {
+    if (status === "out_of_range") return `<span class="pct bad" title="超出该形态区间">越界</span>`;
+    if (status === "unknown") return `<span class="pct" title="无有效区间或默认区间">—</span>`;
+    return "";
+  }
+  const cls = pct >= 98 ? "good" : (pct <= 2 ? "bad" : "");
+  return `<span class="pct ${cls}">${pct.toFixed ? pct.toFixed(1) : pct}%</span>`;
+}
+function sizeCell(a, rawKey, pctKey, stKey) {
+  if (!a.is_wild_pet) return '<span class="dim">—</span>';
+  const val = rawKey === "height" ? a.height_m : a.weight_kg;
+  const unit = rawKey === "height" ? " m" : " kg";
+  return `<span class="num">${Number(val || 0).toFixed(2)}${unit}</span> ${pctText(a[pctKey], a[stKey])}`;
+}
+function typeTag(a) {
+  if (a.is_chess) return a.is_big_chess ? '<span class="tag chess big">龙棋士·大 110%</span>' : '<span class="tag chess">龙棋士·小 80%</span>';
+  if (a.is_wild_pet) return '<span class="tag wild">野生精灵</span>';
+  return '<span class="tag">NPC</span>';
+}
+function marks(a) {
+  const t = [];
+  if (a.shiny) t.push('<span class="tag shiny">异色</span>');
+  if (a.polluted) t.push('<span class="tag polluted">污染</span>');
+  if (a.stale) t.push('<span class="tag" title="已离开实时 AOI，最多保留 15 秒">历史</span>');
+  if (a.colorful) t.push('<span class="tag colorful">炫彩' + (a.glass_value ? '·' + a.glass_value : '') + '</span>');
+  if (a.is_chess && a.chess_emotion_id) t.push('<span class="tag">表情 ' + a.chess_emotion_id + '</span>');
+  for (const m of (a.medals || [])) t.push('<span class="tag medal">★ ' + esc(m) + '</span>');
+  return t.join("") || '<span class="dim">—</span>';
+}
+function passes(a) {
+  const q = $("q").value.trim().toLowerCase();
+  if (q && ![a.name, a.cfg_id, a.actor_id].some(x => String(x ?? "").toLowerCase().includes(q))) return false;
+  const v = a.voice ?? 0;
+  const vmin = Number($("vmin").value), vmax = Number($("vmax").value);
+  if (v < vmin || v > vmax) return false;
+  const hmin = Number($("hmin").value), wmin = Number($("wmin").value);
+  if (hmin > 0 && !(a.height_pct !== null && a.height_pct >= hmin)) return false;
+  if (wmin > 0 && !(a.weight_pct !== null && a.weight_pct >= wmin)) return false;
+  if ($("onlyExtreme").checked && !(v >= 96 || v <= -96)) return false;
+  if ($("onlyRare").checked && !(a.shiny || a.polluted || a.colorful)) return false;
+  if ($("onlyMedal").checked && !(a.medals && a.medals.length)) return false;
+  const radius = Number($("radius").value || 100);
+  if (a.distance_m !== null && a.distance_m !== undefined && a.distance_m > radius) return false;
+  if ($("knownOnly").checked && String(a.name || "").startsWith("#")) return false;
+  const kind = $("kind").value;
+  if (kind === "creatures") { if (!(a.is_wild_pet || a.is_chess)) return false; }
+  else if (kind === "wild" && !a.is_wild_pet) return false;
+  else if (kind === "chess" && !a.is_chess) return false;
+  else if (kind === "other" && (a.is_wild_pet || a.is_chess)) return false;
+  return true;
+}
+function sortActors(list) {
+  const s = $("sort").value;
+  const by = {
+    distance: (a, b) => (a.distance_m ?? 1e9) - (b.distance_m ?? 1e9),
+    voiceDesc: (a, b) => (b.voice ?? 0) - (a.voice ?? 0),
+    voiceAsc: (a, b) => (a.voice ?? 0) - (b.voice ?? 0),
+    hPctDesc: (a, b) => (b.height_pct ?? -1) - (a.height_pct ?? -1),
+    wPctDesc: (a, b) => (b.weight_pct ?? -1) - (a.weight_pct ?? -1),
+    heightDesc: (a, b) => (b.height_m ?? 0) - (a.height_m ?? 0),
+    lvDesc: (a, b) => (b.lv ?? 0) - (a.lv ?? 0),
+    seenAsc: (a, b) => (a.seen_age ?? 1e9) - (b.seen_age ?? 1e9),
+  }[s];
+  return list.sort(by || by.distance);
+}
+function renderLive() {
+  const st = STATE;
+  if (!st) return;
+  const s = st.stats || {};
+  $("chips").innerHTML = [
+    ["会话", s.sessions], ["解密消息", s.data_messages], ["GCP 帧", s.gcp_frames],
+    ["ACK 密钥", s.ack_keys], ["解不开", s.bad_key], ["无密钥帧", s.no_key_frames],
+  ].map(([k, v]) => `<div class="chip">${k}<b>${v ?? 0}</b></div>`).join("");
+  const cap = st.capture || {};
+  const pill = $("capPill");
+  if (cap.running) { pill.textContent = "抓包中"; pill.className = "pill on"; }
+  else if (cap.error) { pill.textContent = "抓包错误: " + cap.error; pill.className = "pill err"; }
+  else { pill.textContent = "未抓包"; pill.className = "pill off"; }
+  $("btnStart").disabled = !!cap.running;
+  $("btnStop").disabled = !cap.running;
+
+  const bz = st.battle || {};
+  const bbox = $("battleBox");
+  if (bz.active) {
+    bbox.classList.remove("hidden");
+    const bzEnemies = bz.enemies || [];
+    const realEnemies = bzEnemies.filter(e => !(e.is_shell || e.form_id === 9006 || e.game_id === 1646 || e.name === "龙棋士"));
+    const shellEnemies = bzEnemies.filter(e => !realEnemies.includes(e));
+    $("btMeta").textContent = (bz.battle_id ? "战斗 " + bz.battle_id : "") +
+      (realEnemies.length ? " · 敌方精灵 " + realEnemies.length + " 只" : "") +
+      (shellEnemies.length ? " · 龙棋士外壳 " + shellEnemies.length : "") +
+      (!realEnemies.length && !shellEnemies.length ? " · 等待敌方信息…" : "");
+    const shellNote = shellEnemies.length ? '<div class="bt-line dim" style="margin-top:6px">外壳：' +
+      shellEnemies.map(e => esc(e.name || "龙棋士") + " Lv" + (e.level ?? "?")).join("、") +
+      '（护盾中；它自己的声音/体型是棋子默认值，不适用，真身见上方敌方精灵）</div>' : "";
+    $("btCards").innerHTML = realEnemies.map(e => {
+      const v = e.voice;
+      const vtxt = v === null || v === undefined ? "—" : (v >= 96 ? v + " 婉转声" : (v <= -96 ? v + " 粗嗓门" : String(v)));
+      const hs = e.height_m !== null && e.height_m !== undefined ? e.height_m.toFixed(2) + "m" + (e.height_pct !== null && e.height_pct !== undefined ? " (" + e.height_pct + "%)" : "") : "—";
+      const ws = e.weight_kg !== null && e.weight_kg !== undefined ? e.weight_kg.toFixed(2) + "kg" + (e.weight_pct !== null && e.weight_pct !== undefined ? " (" + e.weight_pct + "%)" : "") : "—";
+      const extra = e.nature_name && e.nature_name !== "未知" ? "性格 " + e.nature_name : "";
+      const bloodTag = e.blood_name ? '<span class="tag ' + (e.blood_name.includes("污染") ? "polluted" : "medal") + '">' + esc(e.blood_name) + '</span>' : "";
+      const mtags = (e.medals || []).map(m => '<span class="tag medal">★ ' + esc(m) + '</span>').join("");
+      const ekey = "e|" + (e.side ?? "") + "|" + e.slot_id;
+      return `<div class="bt-card ${e.recent ? "recent" : ""} ${e.blood_name && e.blood_name.includes("污染") ? "polluted" : ""} ${e.medals && e.medals.length ? "medal" : ""} ${SEL === ekey ? "sel" : ""}" data-sel="${esc(ekey)}" style="cursor:pointer">` +
+        `<div class="bt-name">${esc(e.name || "")} ${mtags} <span class="bt-hot">${e.recent ? "● 刚更新" : ""}</span></div>` +
+        `<div class="bt-line">槽位 ${esc(e.slot_id)} · Lv ${e.level ?? "?"} · 声音 <b>${vtxt}</b></div>` +
+        `<div class="bt-line">身高 ${hs} · 体重 ${ws}</div>` +
+        ((extra || bloodTag) ? `<div class="bt-line">${esc(extra)} ${bloodTag}</div>` : "") +
+        `<div class="bt-line dim">form ${e.form_id} / game ${e.game_id}</div></div>`;
+    }).join("") + shellNote || '<span class="dim">本回合还没收到敌方单位数据</span>';
+    const allyHtml = (bz.allies || []).map(e => {
+      const v = e.voice;
+      const vt = v === null || v === undefined ? "—" : (v >= 96 ? v + " 婉转声" : (v <= -96 ? v + " 粗嗓门" : String(v)));
+      const sm = (e.medals || []).map(m => '<span class="tag medal">★ ' + esc(m) + '</span>').join("");
+      const akey = "a|" + (e.side ?? "") + "|" + e.slot_id;
+      const abtag = e.blood_name ? '<span class="tag ' + (e.blood_name.includes("污染") ? "polluted" : "medal") + '">' + esc(e.blood_name) + '</span>' : "";
+      return `<div class="bt-ally ${e.blood_name && e.blood_name.includes("污染") ? "polluted" : ""} ${e.medals && e.medals.length ? "medal" : ""} ${SEL === akey ? "sel" : ""}" data-sel="${esc(akey)}" style="cursor:pointer"><b>${esc(e.name || "")}</b> ` +
+        `Lv${e.level ?? "?"} · 声 ${vt} · ${e.height_m ?? "—"}m/${e.weight_kg ?? "—"}kg ${sm} ${abtag}</div>`;
+    }).join("");
+    $("btAllies").innerHTML = allyHtml ? '<div class="bt-subtitle">我方队伍</div><div class="bt-allies">' + allyHtml + '</div>' : "";
+  } else {
+    bbox.classList.add("hidden");
+    $("btAllies").innerHTML = "";
+  }
+  // 后端会在 15 秒后清除 [历史] 条目；这里再做一层兜底，兼容尚未重启的旧后端。
+  const nowTs = Number(st.ts || Date.now() / 1000);
+  const all = (st.actors || []).filter(a => {
+    if (!a.stale) return true;
+    const goneAt = Number(a.left_at || a.last_seen || 0);
+    return !goneAt || (nowTs - goneAt) <= STALE_VISIBLE_SECONDS;
+  });
+  const list = sortActors(all.filter(passes));
+  $("rows").innerHTML = list.map(a => {
+    const cls = [] ;
+    if (a.voice >= 96 || a.voice <= -96) cls.push("extreme");
+    if (a.shiny || a.polluted || a.colorful) cls.push("rare");
+    if (a.medals && a.medals.length) cls.push("medal");
+    const pos = a.pos ? `${a.pos.x ?? 0}, ${a.pos.y ?? 0}, ${a.pos.z ?? 0}` : "—";
+    const dist = a.distance_m !== null && a.distance_m !== undefined ? a.distance_m.toFixed(1) + " m" : "—";
+    const age = a.seen_age !== undefined ? (a.seen_age < 2 ? "刚刚" : Math.round(a.seen_age) + "s") : "";
+    const title = a.range ? `身高区间 ${a.range.height_min_m}~${a.range.height_max_m} m，体重区间 ${a.range.weight_min_kg}~${a.range.weight_max_kg} kg` : "";
+    const nkey = "n|" + (a.session ?? "") + "|" + a.actor_id;
+    if (SEL === nkey) cls.push("sel");
+    return `<tr class="${cls.join(' ')}" data-sel="${esc(nkey)}" title="${esc(title)}" style="cursor:pointer">` +
+      `<td class="num">${dist}</td><td>${typeTag(a)}</td><td>${esc(a.name || "")}</td>` +
+      `<td class="num">${a.cfg_id}</td><td class="num">${a.lv ?? ""}</td>` +
+      `<td>${(a.is_chess && !a.is_wild_pet) ? '<span class="dim" title="世界地图上的龙棋士只是外壳 NPC，服务器不下发身高/体重/声音；进战斗后才拿得到">—（进战斗解析）</span>' : voiceCell(a)}</td><td>${sizeCell(a, "height", "height_pct", "height_pct_status")}</td>` +
+      `<td>${sizeCell(a, "weight", "weight_pct", "weight_pct_status")}</td><td>${marks(a)}</td>` +
+      `<td class="num dim">${a.scene_res ?? ""}</td><td class="num dim">${pos}</td><td class="num dim">${age}</td></tr>`;
+  }).join("") || '<tr><td colspan="12" class="empty">暂时没有实体。请在“开始抓包”后进入游戏（需从登录前开始抓，才能拿到会话密钥），并走到野生精灵 / 龙棋士附近。</td></tr>';
+  const pj = (st.players || [])[0];
+  $("liveNote").textContent = `当前显示 ${list.length} / ${all.length} 条。` +
+    (pj ? ` 玩家位置: ${pj.pos.x}, ${pj.pos.y}, ${pj.pos.z}（场景 ${pj.scene_res}）` : " 玩家位置: 尚未收到移动包(0x0133)。") +
+    (st.replay && st.replay.files && st.replay.files.length ? ` 回放: ${st.replay.files.join(", ")}（${st.replay.done ? "完成" : "进行中"}，${st.replay.packets} 包）` : "");
+  const warn = $("warn");
+  if (s.no_key_frames > 0 && s.data_messages === 0) {
+    warn.style.display = "block";
+    warn.textContent = "已抓到 " + s.no_key_frames + " 个应用数据帧，但没有拿到会话密钥（ACK 密钥数 = 0）：请保持抓包运行，完全退出游戏后重新启动并登录（必须先开始抓包、后登录游戏）。";
+  } else {
+    warn.style.display = "none";
+  }
+  bindSel();
+}
+function bindSel() {
+  document.querySelectorAll("[data-sel]").forEach(el => {
+    el.addEventListener("click", () => {
+      const k = el.getAttribute("data-sel");
+      SEL = (SEL === k) ? null : k;
+      if (STATE) renderLive();
+    });
+  });
+}
+function applyServerRange() {
+  const hint = $("rangeHint");
+  if (!STATE || typeof STATE.range_m !== "number") {
+    if (STATE && !RANGE_PENDING && hint) hint.textContent = "仅网页生效（重启工具后与悬浮球同步）";
+    return;
+  }
+  if (RANGE_PENDING) return;
+  const val = String(STATE.range_m);
+  if ($("radius").value !== val) $("radius").value = val;
+  if (hint) hint.textContent = "与悬浮球同步";
+}
+function renderStoreWarning() {
+  const el = $("histWarn");
+  if (!el || !STATE) return;
+  if (STATE.store_error) {
+    el.style.display = "block";
+    el.textContent = "历史写入失败（累计 " + (STATE.store_errors || 1) + " 次）: " + STATE.store_error;
+  } else {
+    el.style.display = "none";
+    el.textContent = "";
+  }
+}
+async function changeRange() {
+  const n = Number($("radius").value || 100);
+  const prev = (STATE && typeof STATE.range_m === "number") ? STATE.range_m : 100;
+  const hint = $("rangeHint");
+  if (STATE) STATE.range_m = n;
+  RANGE_PENDING = true;
+  renderLive();
+  try {
+    const r = await api("/api/range", "POST", {range_m: n});
+    if (r && r.ok) {
+      if (STATE) STATE.range_m = Number(r.range_m || n);
+      if (hint) hint.textContent = "与悬浮球同步";
+    } else if (r && r.ok === false) {
+      alert(r.message || "检索范围设置失败");
+      $("radius").value = String(prev);
+      if (STATE) STATE.range_m = prev;
+      if (hint) hint.textContent = "范围同步失败";
+    } else if (hint) {
+      // 兼容尚未重启的旧版后端：先仅在网页生效。
+      hint.textContent = "仅网页生效（重启工具后与悬浮球同步）";
+    }
+  } catch (e) {
+    if (hint) hint.textContent = "范围同步失败（本次选择仍在本页生效）";
+  } finally {
+    RANGE_PENDING = false;
+    if (STATE) renderLive();
+  }
+}
+async function poll() {
+  try {
+    STATE = await api("/api/state");
+    applyServerRange();
+    renderStoreWarning();
+    renderLive();
+    if (!$("histView").classList.contains("hidden")) maybeRefreshHist();
+  } catch (e) {}
+}
+async function loadHist() {
+  try {
+    const d = await api("/api/history?limit=500");
+    HIST = d.rows || [];
+    $("histRows").innerHTML = HIST.map(r => {
+      const marks = [r.shiny ? '<span class="tag shiny">异色</span>' : "", r.polluted ? '<span class="tag polluted">污染</span>' : "",
+                     r.colorful ? '<span class="tag colorful">炫彩</span>' : ""].join("") || '<span class="dim">—</span>';
+      const kind = r.is_chess ? '<span class="tag chess">龙棋士</span>' : (r.is_wild_pet ? '<span class="tag wild">野生</span>' : '<span class="tag">NPC</span>');
+      const t = r.last_seen ? new Date(r.last_seen * 1000).toLocaleString() : "";
+      return `<tr><td>${esc(r.name || "")}</td><td class="num">${r.cfg_id ?? ""}</td><td class="num">${r.actor_id ?? ""}</td><td>${kind}</td>` +
+        `<td class="num">${r.voice ?? 0}</td><td class="num">${r.height_m ?? ""} m</td><td class="num">${r.weight_kg ?? ""} kg</td>` +
+        `<td>${marks}</td><td class="num dim">${r.scene_res ?? ""}</td><td class="dim">${t}</td></tr>`;
+    }).join("") || '<tr><td colspan="10" class="empty">暂无历史记录</td></tr>';
+  } catch (e) { $("histRows").innerHTML = '<tr><td colspan="10" class="empty">加载失败</td></tr>'; }
+}
+$("tabLive").onclick = () => { $("tabLive").classList.add("active"); $("tabHist").classList.remove("active"); $("liveView").classList.remove("hidden"); $("histView").classList.add("hidden"); };
+$("tabHist").onclick = () => { $("tabHist").classList.add("active"); $("tabLive").classList.remove("active"); $("histView").classList.remove("hidden"); $("liveView").classList.add("hidden"); loadHist(); };
+let lastHistAt = 0;
+function maybeRefreshHist() {
+  const now = Date.now();
+  if (now - lastHistAt < 2000) return;
+  lastHistAt = now;
+  loadHist();
+}
+["q","vmin","vmax","hmin","wmin","onlyExtreme","onlyRare","onlyMedal","knownOnly","kind","sort"].forEach(id => $(id).addEventListener("input", renderLive));
+$("radius").addEventListener("change", changeRange);
+$("iface").addEventListener("change", () => {});
+loadIfaces();
+poll();
+setInterval(poll, 1000);
+</script>
+</body>
+</html>
