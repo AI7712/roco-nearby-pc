@@ -3,7 +3,7 @@
 一个面向 Windows 的本地只读查看工具：抓取本机 `TCP 8195` 游戏流量，在本地完成 TCP 重组、GCP 分帧、AES-128-CBC 解密和 protobuf 解析，在网页和置顶悬浮球中显示附近野生精灵、龙棋士(S5)及战斗信息。
 
 > **本仓库仅包含 PC 版。**  
-> **本仓库不包含精灵数据表。** 没有数据表时程序仍可启动，但名字会显示为 `#配置ID`，身高/体重百分位和部分战斗字段会显示未知。需要自备你有权使用的数据表，格式见 [`data/README.md`](data/README.md)。
+> **精灵数据**：仓库随附身高/体重尺度表 [`data/creature_size_ranges.json`](data/creature_size_ranges.json)（1175 条形态）和配置ID映射 [`data/npc_to_form.json`](data/npc_to_form.json)（3116 条），装好依赖即可计算身高/体重百分位。完整名称表、性格表等可选数据不随仓库提供，可按 [`data/README.md`](data/README.md) 的格式自备或自行更新。
 >
 > **免责声明**：这是非官方第三方工具，只读取本机网络流量并做本地解析；不读改游戏内存、不注入进程、不写存档、不伪造数据包，也不包含自动操作或键鼠模拟。使用第三方工具可能违反游戏用户协议并带来账号风险，请自行评估，优先使用小号。
 
@@ -30,16 +30,19 @@ pip install -r requirements.txt
 # requirements.txt: cryptography>=41, scapy>=2.6
 ```
 
-## 自备精灵数据
+## 精灵数据表
 
-将以下文件放到 `data/` 目录（本仓库不随附）：
+`data/` 目录已随仓库提供：
+
+- `creature_size_ranges.json`：1175 条形态的身高/体重上下限、默认区间标记、蛋组与 `npc_cfg_ids`（含 S5 新形态 3797~3824）
+- `npc_to_form.json`：3116 条 `npc_cfg_id → 形态ID` 映射，用于关联实体与尺度表
+
+以下文件不随仓库提供，按需放到 `data/` 目录（可选）：
 
 - `species_names.json`
-- `npc_to_form.json`
-- `creature_size_ranges.json`
 - `nature_names.json`
 
-字段格式、单位和缺失时的行为见 [`data/README.md`](data/README.md)。这些表来自游戏/第三方资料，仓库不分发；请使用你合法获得的数据。`data/observations.db`、截图、抓包和用户配置由程序在本地生成。
+字段格式、单位、百分位公式和更新方法见 [`data/README.md`](data/README.md)。这些表来自游戏/第三方资料，随仓库提供的部分仅用于让工具开箱可用；如权利人提出异议会移除。`data/observations.db`、截图、抓包和用户配置由程序在本地生成，不提交到版本库。
 
 ## 使用
 
@@ -81,7 +84,7 @@ python app.py --seed-key <客户端端口>=<32位hex会话密钥>
 
 ## 自检
 
-需要先放入 `data/` 数据表。使用合成的 GCP/TCP/pcapng 数据测试 TCP 重组、分段、AES、场景快照、actor enter/leave、移动距离、数据表补全、SQLite 历史和 pcapng 路径：
+直接使用仓库自带的两张数据表即可运行。使用合成的 GCP/TCP/pcapng 数据测试 TCP 重组、分段、AES、场景快照、actor enter/leave、移动距离、数据表补全、SQLite 历史和 pcapng 路径：
 
 ```powershell
 python selftest_stream.py
@@ -100,15 +103,17 @@ SELFTEST OK: actors [301, 302, 303, 304] | message 5 | sessions 1 | history rows
 | `app.py` | 入口：HTTP 服务 + 抓包管理 + 悬浮窗 + 回放 + 范围状态 |
 | `roco_engine.py` | 流式解析引擎、数据表补全、战斗跟踪、SQLite 存储 |
 | `rocom_decode.py` | pcap/pcapng 读取、L2/IP/TCP、GCP/AES、protobuf、ActorInfo 解析 |
-| `selftest_stream.py` | 合成数据自检（需要数据表） |
+| `selftest_stream.py` | 合成数据自检（使用仓库自带数据表） |
 | `web/index.html` | 网页界面 |
 | `requirements.txt` | Python 依赖 |
-| `data/README.md` | 数据表格式说明（数据文件不随仓库分发） |
+| `data/creature_size_ranges.json` | 精灵身高/体重尺度表（1175 条形态，含 S5 新形态） |
+| `data/npc_to_form.json` | `npc_cfg_id` 到形态ID的映射（3116 条） |
+| `data/README.md` | 数据表格式、单位、百分位公式和更新说明 |
 
 ## 说明与限制
 
 - 工具只抓取选定网卡的 `tcp port 8195` 并在本地解析，不上传任何数据。
-- 数据表和协议字段来自公开研究资料与游戏抓包分析；本项目不包含游戏客户端、APK、模型、音频或完整数据表。
+- 尺度表和协议字段来自游戏数据、公开研究资料与抓包分析；本项目不包含游戏客户端、APK、模型或音频，完整名称表与性格表不随仓库分发。
 - 游戏更新可能改变 opcode、字段、加密或握手行为，届时解析可能失效。
 - 游戏世界地图上的龙棋士通常只有外壳数据，真身信息在进入战斗后才下发。
 - 本工具不能读取游戏内已捕捉宠物的完整数据（例如特长/特性等捕捉后才有的字段）；相关说明见协议研究资料。
@@ -116,9 +121,9 @@ SELFTEST OK: actors [301, 302, 303, 304] | message 5 | sessions 1 | history rows
 ## 致谢与参考
 
 - 协议字段定义和解析思路参考了 [whoisnian/rocom-parse](https://github.com/whoisnian/rocom-parse) 与 [whoisnian/rocom-capture](https://github.com/whoisnian/rocom-capture) 的公开文档和实测记录。
-- 早期研究还参考了 `roco.apk`（PCAPdroid 修改版 + Chaquopy）的实现思路；本项目未包含该 APK、其源码或数据表。
+- 早期研究还参考了 `roco.apk`（PCAPdroid 修改版 + Chaquopy）的实现思路；本项目未包含该 APK 或其源码。随仓库提供的尺度表来源见 [`data/README.md`](data/README.md) 和 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 - 第三方依赖及其许可证见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 ## 许可证
 
-本项目代码采用 [MIT License](LICENSE)。第三方依赖和数据表分别遵循其自身许可；仓库不包含后者的内容。
+本项目代码采用 [MIT License](LICENSE)。第三方依赖遵循其自身许可。随仓库提供的 `data/creature_size_ranges.json` 与 `data/npc_to_form.json` 派生自游戏数据，权利归原权利人，不属于 MIT 许可范围；详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
